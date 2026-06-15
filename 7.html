@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>中国古代流放地时空变迁 · 分屏增强版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* 卷轴开场动画层 */
+        .scroll-intro {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #1a120c;
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            transition: opacity 1.2s ease;
+            flex-direction: column;
+        }
+        .scroll-intro.fade-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .scroll-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: radial-gradient(circle at 25% 40%, rgba(210, 180, 140, 0.1) 2%, transparent 2.5%),
+                              radial-gradient(circle at 70% 85%, rgba(180, 140, 100, 0.08) 1.5%, transparent 2%);
+            background-size: 45px 45px, 40px 40px;
+        }
+        .scroll-container {
+            position: relative;
+            width: 720px;
+            max-width: 80vw;
+            background: #faf3e0;
+            box-shadow: 0 40px 60px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,245,215,0.6);
+            border-radius: 4px;
+            overflow: hidden;
+            transform: scaleX(0);
+            transform-origin: center;
+            transition: transform 1.5s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        .scroll-container.active { transform: scaleX(1); }
+        .scroll-inner {
+            padding: 2.8rem 2.8rem;
+            background: linear-gradient(145deg, #fff7e8 0%, #f7edda 100%);
+            position: relative;
+            border-left: 2px solid #c8a87a;
+            border-right: 2px solid #c8a87a;
+            text-align: center;
+        }
+        .scroll-roller {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 16px;
+            background: linear-gradient(180deg, #b88b4a, #7a5a2e);
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        .scroll-roller.top { top: -8px; }
+        .scroll-roller.bottom { bottom: -8px; }
+        .group-name {
+            font-family: 'Source Serif 4', 'Times New Roman', serif;
+            font-size: 3.2rem;
+            font-weight: 800;
+            color: #3a2418;
+            margin-bottom: 1.2rem;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease, transform 0.5s ease;
+        }
+        .group-name.reveal { opacity: 1; transform: translateY(0); }
+        .seal {
+            display: inline-block;
+            width: 80px;
+            height: 80px;
+            border: 2px solid #b5452c;
+            border-radius: 2px;
+            color: #b5452c;
+            font-family: 'Inter', serif;
+            font-size: 0.95rem;
+            text-align: center;
+            line-height: 1.35;
+            padding: 14px 5px;
+            background: rgba(181,69,44,0.05);
+            transform: rotate(-6deg);
+            opacity: 0;
+            transition: opacity 0.5s ease 0.3s;
+        }
+        .seal.show { opacity: 1; }
+        .sub-line {
+            font-size: 1rem;
+            color: #5e4733;
+            margin-top: 1.2rem;
+            letter-spacing: 2px;
+            border-top: 1px dashed #c8a87a;
+            padding-top: 1rem;
+            opacity: 0;
+            transition: opacity 0.5s ease 0.5s;
+        }
+        .sub-line.show { opacity: 1; }
+
+        /* 主应用样式 */
+        body {
+            font-family: "Noto Serif SC", "Source Serif 4", serif;
+            background: #0b1928;
+            color: #2c2418;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .main-app {
+            opacity: 0;
+            transition: opacity 1s ease;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .main-app.visible { opacity: 1; }
+        .header {
+            height: 72px;
+            background: #111d2c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 32px;
+            border-bottom: 1px solid #253447;
+            flex-shrink: 0;
+        }
+        .header h1 {
+            font-size: 1.3rem;
+            color: #f0e6d8;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+        .header h1 small {
+            font-size: 0.75rem;
+            color: #9ab3c9;
+            margin-left: 16px;
+            font-weight: 400;
+            letter-spacing: 0;
+        }
+        .tabs { display: flex; gap: 12px; }
+        .tabs button {
+            background: #1e2f44;
+            border: none;
+            color: #bccfde;
+            padding: 8px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: .2s;
+        }
+        .tabs button.active {
+            background: #b94a3b;
+            color: #fff;
+            box-shadow: 0 0 20px rgba(185,74,59,.6);
+        }
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            width: 100%;
+        }
+        .map-area {
+            flex: 1;
+            min-width: 260px;
+            height: 100%;
+            background: #0e1b2b;
+        }
+        #mapContainer {
+            width: 100%;
+            height: 100%;
+        }
+        .resizer {
+            width: 8px;
+            flex-shrink: 0;
+            background: #8a9bb0;
+            cursor: col-resize;
+            transition: background 0.2s ease, box-shadow 0.2s ease;
+            z-index: 10;
+        }
+        .resizer:hover, .resizer.dragging {
+            background: #b94a3b;
+            box-shadow: 0 0 8px rgba(185, 74, 59, 0.6);
+        }
+        .panel {
+            width: 34%;
+            flex-shrink: 0;
+            background: #fdf8ee;
+            overflow-y: auto;
+            padding: 20px;
+            border-left: 1px solid #d9cbb6;
+            font-size: 13px;
+            line-height: 1.65;
+            color: #3c2c24;
+            transition: width 0.05s ease-out;
+        }
+        .panel ul {
+            list-style: none;
+            margin: 8px 0 12px 0;
+            padding-left: 0;
+        }
+        .panel li {
+            margin-bottom: 6px;
+            padding-left: 0;
+            position: relative;
+        }
+        .panel h2 {
+            font-size: 1.5rem;
+            color: #6b2e2a;
+            font-weight: 700;
+            border-left: 5px solid #a84c3c;
+            padding-left: 14px;
+            margin-bottom: 8px;
+        }
+        .panel h3 {
+            font-size: 1rem;
+            color: #8b4a3d;
+            margin: 16px 0 10px;
+            font-weight: 600;
+            border-bottom: 1px solid #e8d8c4;
+            padding-bottom: 5px;
+        }
+        .phase-selector {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .phase-btn {
+            flex: 1;
+            background: #e8ddce;
+            border: none;
+            padding: 8px 0;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #5a3e2e;
+            transition: 0.2s;
+        }
+        .phase-btn.active {
+            background: #a84c3c;
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(168,76,60,0.4);
+        }
+        .phase-btn:hover:not(.active) { background: #d4c4b0; }
+        .panel .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 10px 0;
+        }
+        .panel .tag {
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: .75rem;
+            cursor: pointer;
+            border: 1px solid #d5c4b0;
+            background: #f5ead8;
+            color: #5a3528;
+            transition: .2s;
+        }
+        .panel .tag:hover { background: #e8d5c0; }
+        .panel .legend {
+            display: flex;
+            gap: 1.2rem;
+            margin: 12px 0;
+            font-size: .7rem;
+            flex-wrap: wrap;
+        }
+        .legend span { display: flex; align-items: center; gap: 6px; }
+        .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .insight {
+            background: #f5ead8;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 3px solid #b97a54;
+        }
+        .insight p {
+            margin-bottom: 10px;
+            line-height: 1.65;
+        }
+        .insight p:last-child { margin-bottom: 0; }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75rem;
+            margin: 10px 0;
+        }
+        .data-table th, .data-table td {
+            border: 1px solid #d4c0a8;
+            padding: 6px 8px;
+            text-align: left;
+        }
+        .data-table th { background: #e8ddce; font-weight: 600; }
+        .chart-grid { display: flex; flex-wrap: wrap; gap: 16px; margin: 15px 0; }
+        .chart-card {
+            background: #fffaf0;
+            border-radius: 12px;
+            padding: 12px;
+            flex: 1;
+            min-width: 180px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            cursor: pointer;
+            transition: 0.2s;
+            border: 1px solid #e8ddce;
+        }
+        .chart-card:hover { background: #fff5e6; transform: translateY(-2px); }
+        .chart-title { font-weight: 700; color: #6b2e2a; margin-bottom: 8px; font-size: 0.8rem; text-align: center; }
+        canvas.chart-canvas { max-height: 140px; width: 100%; }
+        .timeline {
+            display: flex;
+            justify-content: space-between;
+            margin: 15px 0;
+            position: relative;
+            padding: 0 10px;
+        }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            top: 18px;
+            left: 30px;
+            right: 30px;
+            height: 3px;
+            background: #d4c0a8;
+            z-index: 0;
+        }
+        .timeline-node {
+            background: #fffaf0;
+            border-radius: 30px;
+            padding: 6px 12px;
+            font-size: 0.7rem;
+            text-align: center;
+            z-index: 1;
+            border: 1px solid #c8a87a;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .timeline-node:hover { background: #a84c3c; color: #fff; transform: scale(1.05); }
+        .src { font-size: 0.7rem; color: #a08b75; font-style: italic; margin-top: 12px; padding-top: 8px; border-top: 1px dashed rgba(160,139,117,0.35); }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #b89a7a; border-radius: 4px; }
+        .marker { transition: transform .2s; }
+        .marker.highlight { transform: scale(1.5); filter: drop-shadow(0 0 6px #fff); }
+    </style>
+    <script src="https://webapi.amap.com/maps?v=2.0&key=dcee81a6dda138d5bd02f7060a0b4426"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="scrollIntro" class="scroll-intro"><div class="scroll-bg"></div><div class="scroll-container" id="scrollContainer"><div class="scroll-roller top"></div><div class="scroll-inner"><div class="group-name" id="groupName">第十组</div><div class="seal" id="sealMark"><span>史</span><span>鉴</span></div><div class="sub-line" id="subLine">时空视野下的历史变迁</div></div><div class="scroll-roller bottom"></div></div></div>
+
+<div id="mainApp" class="main-app" style="display: none;">
+    <div class="header">
+        <h1>中国古代流放地的地理分布与空间变迁 <small>唐至清丨时空演变丨史料实证＋图表分析</small></h1>
+        <div class="tabs">
+            <button onclick="switchEra('tang')" id="tabTang">唐</button>
+            <button onclick="switchEra('song')" id="tabSong">宋</button>
+            <button onclick="switchEra('yuan')">元</button>
+            <button onclick="switchEra('ming')">明</button>
+            <button onclick="switchEra('qing')">清</button>
+            <button onclick="showTrend()">📈 千年趋势</button>
+        </div>
+    </div>
+    <div class="main">
+        <div class="map-area">
+            <div id="mapContainer"></div>
+        </div>
+        <div class="resizer" id="dragMe"></div>
+        <div class="panel" id="infoPanel"></div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const scrollIntro = document.getElementById('scrollIntro'), scrollContainer = document.getElementById('scrollContainer'), groupName = document.getElementById('groupName'), seal = document.getElementById('sealMark'), subLine = document.getElementById('subLine'), mainApp = document.getElementById('mainApp');
+        setTimeout(() => { scrollContainer.classList.add('active'); }, 200);
+        setTimeout(() => { groupName.classList.add('reveal'); }, 600);
+        setTimeout(() => { seal.classList.add('show'); }, 1000);
+        setTimeout(() => { subLine.classList.add('show'); }, 1400);
+        setTimeout(() => { scrollIntro.classList.add('fade-out'); setTimeout(() => { scrollIntro.style.display = 'none'; mainApp.style.display = 'flex'; setTimeout(() => { mainApp.classList.add('visible'); }, 50); if (typeof initMapSystem === 'function') initMapSystem(); }, 1000); }, 2800);
+    })();
+
+    // ========== 唐代数据 ==========
+    const TANG_DATA = {
+        name: "唐代", sub: "岭南为最 · 瘴疠惩戒",
+        areas: [
+            { name: "崖州", lng: 110.35, lat: 20.02, type: "core", desc: "褚遂良流爱州即在此区域", ref: "《旧唐书·褚遂良传》", judge: "湿热瘴疠，天然惩戒" },
+            { name: "爱州", lng: 105.10, lat: 18.70, type: "core", desc: "显庆二年褚遂良流此", ref: "《旧唐书》", judge: "皇权鞭长莫及" },
+            { name: "黔州", lng: 108.68, lat: 29.28, type: "second", desc: "长孙无忌流放地", ref: "《旧唐书》", judge: "安置政治失败者" },
+            { name: "西州", lng: 89.18, lat: 42.96, type: "border", desc: "西北戍边", ref: "《唐六典》", judge: "实边防突厥" }
+        ],
+        stats: "岭南道138人(65.4%)｜黔中27人(12.8%)｜剑南22人(10.4%)",
+        coreQuote: "《旧唐书》：「流人去京五千里，十亡八九。」",
+        coreFeature: "唐承隋制，以岭南、黔中、剑南为流放重地。岭南因瘴疠酷热，成为政治清洗首选，流人占全国65%。",
+        detailInstitution: "唐代流刑分三等（2000里、2500里、3000里），《唐律疏议》规定：“诸犯流应配者，三流俱役一年。”长流刑为不定期流放，多用于政治犯。岭南道因瘴疠被视为“恶地”，贞观年间流人已多配岭南，安史乱后更成为流放唯一核心区。",
+        cases: ["褚遂良反对立武昭仪，流放爱州", "长孙无忌被诬谋反，流放黔州", "武后清洗宗室，2700余人发配崖州、万安州"]
+    };
+
+    // ========== 元代数据 ==========
+    const YUAN_DATA = {
+        name: "元代", sub: "南北对流 · 族群差异化流放 · 终身不还",
+        areas: [
+            { name: "辽阳行省", lng: 123.60, lat: 41.80, type: "core", direction: "南人北流", ethnic: "南人、汉人", desc: "南人重犯核心流放地", ref: "胡小鹏《试析元代的流刑》", judge: "极寒屯田，终身不还" },
+            { name: "肇州", lng: 125.25, lat: 45.75, type: "core", direction: "南人北流", ethnic: "南人、汉人", desc: "较轻流犯屯种自养", ref: "《元典章》", judge: "屯种自养" },
+            { name: "奴儿干", lng: 134.70, lat: 53.00, type: "core", direction: "南人北流", ethnic: "南人、汉人", desc: "乃颜之乱余党3000人流此", ref: "《元史》", judge: "极北苦寒，最重惩罚" },
+            { name: "雷州", lng: 110.09, lat: 20.91, type: "second", direction: "北人南流", ethnic: "北人、蒙古、色目", desc: "北人流放瘴疠之地", ref: "《元典章》", judge: "瘴疠烟瘴" },
+            { name: "琼州", lng: 110.35, lat: 20.02, type: "second", direction: "北人南流", ethnic: "北人、蒙古、色目", desc: "悬隔海外", ref: "《元史》", judge: "天涯海角" },
+            { name: "萨迦寺", lng: 88.00, lat: 28.90, type: "border", direction: "吐蕃特例", ethnic: "特例", desc: "宋恭帝赵㬎迁此", ref: "《庚申外史》", judge: "顶级政治流放" }
+        ],
+        stats: "南人流辽阳（约68%）｜北人流湖广/海南（约22%）｜云南/甘肃（约10%）",
+        coreQuote: "《元史·刑法志》：「流则南人迁于辽阳迤北，北人迁于南方湖广之乡。」",
+        coreFeature: "元代首创南北对流原则，南人重犯流东北辽阳，北人、蒙古人流广南、海南，终身不还。",
+        cases: ["乃颜之乱余党3000人流奴儿干(1287)", "宋恭帝赵㬎迁吐蕃萨迦寺(1282)", "速速贪淫案永窜雷州(1330)"],
+        gradeLevels: [{ grade: "一等", distance: "二千里", content: "比移乡接连", desc: "较轻" }, { grade: "二等", distance: "二千五百里", content: "迁移屯粮", desc: "中等" }, { grade: "三等", distance: "三千里", content: "流远出军", desc: "最重" }],
+        ethnicFlow: [{ ethnic: "南人、汉人", direction: "→ 辽阳迤北（东北）", places: "开元、肇州、双城、奴儿干" }, { ethnic: "北人、蒙古、色目", direction: "→ 湖广/广海（南方）", places: "雷州、琼州、钦州" }, { ethnic: "女直、高丽", direction: "→ 湖广（特例）", places: "雷州、琼州等" }],
+        saltLaw: [
+            { source: "两淮、两浙、福建、四川、广东、广海", destination: "长流奴儿干（最北）" },
+            { source: "山东、河间、陕西", destination: "长流广海（最南）" }
+        ]
+    };
+
+    // ========== 明代数据 ==========
+    const MING_DATA = {
+        name: "明代", sub: "充军极边 · 永远充军",
+        areas: [
+            { name: "辽东都司", lng: 122.90, lat: 41.50, type: "core", desc: "北人极边", ref: "《大明律》", judge: "九边防御" },
+            { name: "甘肃镇", lng: 98.50, lat: 39.74, type: "core", desc: "西北极边", ref: "《明实录》", judge: "防蒙古" },
+            { name: "永昌卫", lng: 99.15, lat: 25.06, type: "core", desc: "杨慎永远充军", ref: "《升庵集》", judge: "烟瘴惩戒" },
+            { name: "哈密卫", lng: 93.52, lat: 42.94, type: "border", desc: "西域戍边", ref: "《明史》", judge: "控丝路" }
+        ],
+        stats: "充军条例213条｜永远充军始见洪武｜极边四千里",
+        coreQuote: "《大明律》：「极边充军四千里。」",
+        coreFeature: "明代以充军代流刑，分附近、边卫、边远、极边四等。嘉靖改制后，北人极边辽东、甘肃，南人烟瘴云贵。",
+        detailInstitution: "明代废除唐代流刑实役制度，代之以充军。充军分终身（本人至死）和永远（子孙世袭）两类。洪武年间以北方九边实边为主，正统后南北互调，嘉靖六年改制为“南人发南，北人发北”，极边四千里成为最重刑罚。",
+        cases: ["杨慎左顺门事件，永远充军云南永昌卫35年", "空印案、郭桓案数万人充军辽东边卫", "靖难之役建文旧臣约3000人流放云南、贵州"]
+    };
+
+    // ========== 清代数据 ==========
+    const QING_DATA = {
+        name: "清代", sub: "发遣为奴 · 宁古塔→伊犁",
+        areas: [
+            { name: "宁古塔", lng: 128.00, lat: 44.60, type: "core", desc: "吴兆骞为奴23年", ref: "《宁古塔纪略》", judge: "极寒苦役" },
+            { name: "伊犁", lng: 81.32, lat: 43.92, type: "core", desc: "乾隆后顶级发遣", ref: "《大清律例》", judge: "屯田开发" },
+            { name: "乌鲁木齐", lng: 87.62, lat: 43.83, type: "second", desc: "纪昀谪此", ref: "《阅微草堂笔记》", judge: "中等惩罚" },
+            { name: "科布多", lng: 91.13, lat: 48.25, type: "border", desc: "漠北戍边", ref: "《清实录》", judge: "极北苦寒" }
+        ],
+        stats: "宁古塔数千人｜伊犁累计10.3万人｜文字狱520余人",
+        coreQuote: "《清史稿》：「发遣为奴，重于流刑。」",
+        coreFeature: "清代发遣最重，前期以宁古塔为奴为主；乾隆统一新疆后，流放重心西移至伊犁、乌鲁木齐。",
+        detailInstitution: "清制流刑、充军、发遣三级。发遣为最重刑，分“给披甲人为奴”与“当差”两种。顺治至乾隆中期，宁古塔、尚阳堡为发遣核心；乾隆二十四年后新疆纳入版图，伊犁、乌鲁木齐成为新顶级流放地，罪人发往新疆种地、为奴，形成“南→东北→西北”的最终转移。",
+        cases: ["吴兆骞丁酉科场案，发遣宁古塔为奴23年", "林则徐鸦片战争失利，革职发往伊犁效力赎罪", "庄廷鑨明史案，约220人流放宁古塔为奴"]
+    };
+
+    // ========== 宋代三阶段 ==========
+    const SONG_PHASES = {
+        early: {
+            name: "北宋前期 (960-1067)",
+            sub: "赴阙制度 · 沙门岛定额200人",
+            areas: [
+                { name: "沙门岛", lng: 120.74, lat: 37.81, type: "core", desc: "最重配隶地，定额200人", ref: "《宋史·刑法志》", judge: "海岛隔离，顶级惩罚" },
+                { name: "开封", lng: 114.30, lat: 34.80, type: "second", desc: "京畿诸务，罪人赴阙", ref: "《宋会要》", judge: "赴阙制度，罪人押送京师" },
+                { name: "西京南山", lng: 112.45, lat: 34.62, type: "border", desc: "采造务重役", ref: "《宋史》", judge: "官营手工业役使" },
+                { name: "郑州贾谷山", lng: 113.65, lat: 34.75, type: "border", desc: "坑冶务", ref: "《宋会要》", judge: "矿冶役使" }
+            ],
+            stats: "沙门岛定额200人｜赴阙制度：罪人押送京师，分隶开封府及诸务（窑务、采造、坑冶）重役",
+            coreQuote: "《宋史》：「配隶重者沙门岛，其次岭表。」",
+            coreFeature: "沿五代之制，罪人配西北边，太宗朝改流南方。重罪刺配沙门岛(定额200)，中等罪赴阙充诸务重役。",
+            detailInstitution: "赴阙制度的具体运作：死罪贷死者押送登州沙门岛；其余重罪徒流者押解京师，分配至开封府及诸司（窑务、采造务、坑冶务）进行苦役，是北宋前期特有的罪人配置方式。",
+            cases: ["建隆年间强盗贷死者配沙门岛", "开宝年间吏部侍郎边归谠流配沙门岛", "雍熙二年诏：盗贼刺配沙门岛者遇赦不还"]
+        },
+        middle: {
+            name: "北宋中后期 (1068-1126)",
+            sub: "沙门岛超员 → 移配广南/岭北",
+            areas: [
+                { name: "沙门岛", lng: 120.74, lat: 37.81, type: "core", desc: "超员一倍，约600人", ref: "《宋史》", judge: "超员严重，被迫移配" },
+                { name: "广南东路", lng: 113.25, lat: 23.13, type: "core", desc: "移配远恶州军", ref: "熙宁二年诏", judge: "沙门岛溢额移配地" },
+                { name: "广南西路", lng: 108.32, lat: 22.84, type: "core", desc: "岭北移配", ref: "《宋会要》", judge: "岭南瘴疠之地" },
+                { name: "福建路", lng: 119.30, lat: 26.08, type: "second", desc: "重法地分", ref: "熙宁诏", judge: "南方唯一重法地分" }
+            ],
+            stats: "沙门岛超员一倍（约600人）｜熙宁二年诏：溢额者止配岭南、福建｜重法地分扩大至福建",
+            coreQuote: "熙宁二年诏：「罪人应配沙门岛者，止配岭南、福建州军。」",
+            coreFeature: "沙门岛严重超员（实达600人），熙宁二年确立移配广南常制，沙门岛不再唯一顶级配隶地。",
+            detailInstitution: "熙宁诏使广南东路、广南西路开始接纳大量重刑犯。福建路被划为重法地分，盗贼常配本路远恶州。赴阙制度渐衰，流配重心转向广南。",
+            cases: ["熙宁年间强盗移配广南东路、福建路", "苏轼元丰年间贬黄州（虽非配隶，为流放典型）", "郑侠熙宁七年编管汀州，后移英州"]
+        },
+        southern: {
+            name: "南宋 (1127-1279)",
+            sub: "海南四州 · 五岭盗区",
+            areas: [
+                { name: "琼州", lng: 110.35, lat: 20.02, type: "core", desc: "海外州军，顶级流放", ref: "《宋史》", judge: "悬隔海外，别为一等" },
+                { name: "崖州", lng: 109.15, lat: 18.40, type: "core", desc: "吉阳军，胡铨贬所", ref: "《宋史》", judge: "天涯海角" },
+                { name: "儋州", lng: 110.35, lat: 19.52, type: "core", desc: "苏轼贬所", ref: "《东坡全集》", judge: "远恶至极" },
+                { name: "万安军", lng: 110.40, lat: 18.80, type: "core", desc: "海外四州之一", ref: "《宋会要》", judge: "悬隔海外" },
+                { name: "郴州", lng: 113.02, lat: 25.78, type: "second", desc: "配军逃逸为乱", ref: "《宋会要》", judge: "近洞，刑徒聚集" },
+                { name: "桂阳军", lng: 112.73, lat: 25.75, type: "second", desc: "与郴州同为盗区", ref: "《宋会要》", judge: "配隶罪人聚集" }
+            ],
+            stats: "沙门岛沦陷｜海南四州成为新顶级流放地｜五岭每岁配隶数千人，逃亡为盗",
+            coreQuote: "程涛《宋代流配地域的演变及其影响》：「五岭成为“盗区”，逃亡配军与私盐贩、坑户相纠合。」",
+            coreFeature: "金兵南下，沙门岛沦陷，海南四州（琼、崖、儋、万安）成为新顶级流放地。五岭地域成核心配隶区，逃亡者聚为“盗区”。",
+            detailInstitution: "绍兴党禁期间，胡铨等主战大臣长流吉阳军。禁配区域扩大：信阳军、辰州、靖州、武冈军、全州等近溪洞州军停止配入凶恶强盗，以防逃入蛮洞诱发动乱。",
+            cases: ["胡铨上书斥和议，长流吉阳军（崖州）", "李光、李纲等五十余人分置容州、藤州", "苏轼贬儋州（北宋末贬谪，南宋追封影响）"]
+        }
+    };
+    const FORBIDDEN_ZONES = [{ name: "信阳军", lng: 114.08, lat: 32.13, reason: "极边，嘉定五年住配凶恶强盗", ref: "《宋会要》" }, { name: "靖州", lng: 109.70, lat: 26.57, reason: "近溪洞，政和三年持杖窃盗不得配", ref: "《宋会要》" }, { name: "辰州", lng: 110.55, lat: 28.25, reason: "接溪洞，淳熙三年强盗不得配隶", ref: "《宋会要》" }, { name: "武冈军", lng: 110.63, lat: 26.73, reason: "溪洞蛮獠腹心，绍熙三年禁配", ref: "《宋会要》" }, { name: "全州", lng: 111.07, lat: 25.93, reason: "近洞，凶恶强盗不配之地", ref: "《宋会要》" }];
+    const WULING_POLYGON = [[114.0,24.5],[116.5,25.2],[115.8,26.5],[113.5,26.8],[112.0,25.8],[114.0,24.5]];
+
+    let map, markers = [], trendLine = null, infoWin = null, polygonLayer = null, pieChart = null, currentSongPhase = 'early';
+
+    // 分屏拖拽逻辑
+    function initDrag() {
+        const resizer = document.getElementById('dragMe');
+        const panel = document.querySelector('.panel');
+        const mainContainer = document.querySelector('.main');
+        if (!resizer || !panel || !mainContainer) return;
+        let isDragging = false;
+        const MIN_PANEL_PERCENT = 22, MAX_PANEL_PERCENT = 52;
+        function setPanelWidth(percent) {
+            percent = Math.min(MAX_PANEL_PERCENT, Math.max(MIN_PANEL_PERCENT, percent));
+            panel.style.width = `${percent}%`;
+            if (map && typeof map.resize === 'function') { map.resize(); setTimeout(() => { if (markers && markers.length) map.setFitView(markers, false, [50,50,50,50]); }, 60); }
+        }
+        function getCurrentPercent() { let w = panel.style.width; if (w && w.includes('%')) return parseFloat(w); return 34; }
+        const onMouseMove = (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+            let clientX = e.clientX;
+            if (clientX === undefined && e.touches) clientX = e.touches[0].clientX;
+            const rect = mainContainer.getBoundingClientRect();
+            if (!rect.width) return;
+            let newRightPercent = ((rect.right - clientX) / rect.width) * 100;
+            setPanelWidth(newRightPercent);
+        };
+        const stopDrag = () => {
+            if (!isDragging) return;
+            isDragging = false;
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+            resizer.classList.remove('dragging');
+            document.removeEventListener('mousemove', onMouseMove);
+            document.removeEventListener('mouseup', stopDrag);
+            document.removeEventListener('touchmove', onMouseMove);
+            document.removeEventListener('touchend', stopDrag);
+            if (map && typeof map.resize === 'function') map.resize();
+        };
+        const startDrag = (e) => {
+            e.preventDefault();
+            isDragging = true;
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+            resizer.classList.add('dragging');
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', stopDrag);
+            document.addEventListener('touchmove', onMouseMove, { passive: false });
+            document.addEventListener('touchend', stopDrag);
+        };
+        resizer.addEventListener('mousedown', startDrag);
+        resizer.addEventListener('touchstart', startDrag, { passive: false });
+        resizer.addEventListener('dblclick', (e) => { e.stopPropagation(); setPanelWidth(34); });
+        setPanelWidth(getCurrentPercent());
+    }
+
+    window.initMapSystem = function() {
+        map = new AMap.Map('mapContainer', { center: [108, 34], zoom: 4.5, mapStyle: 'amap://styles/darkblue' });
+        switchEra('tang');
+        initDrag();
+        window.addEventListener('resize', () => { if (map) map.resize(); });
+    };
+
+    function clearMapLayers() { if (markers.length) map.remove(markers); markers = []; if (polygonLayer) { map.remove(polygonLayer); polygonLayer = null; } if (infoWin) { infoWin.close(); infoWin = null; } }
+    function showTip(p, m) { if (infoWin) infoWin.close(); infoWin = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -30), content: `<div style="padding:12px;max-width:280px;background:#fff;border-radius:6px;"><b style="color:#6b2e2a;">${p.name}</b><br><b>史学判断：</b>${p.judge}<br><b>史料：</b>${p.desc}<br><span style="color:#8a6e4e;">${p.ref}</span>${p.direction ? `<br><b>流向：</b>${p.direction}<br><b>族群：</b>${p.ethnic}` : ''}</div>` }); infoWin.open(map, m.getPosition()); }
+    function drawForbiddenZones() { FORBIDDEN_ZONES.forEach(zone => { const div = document.createElement('div'); div.innerHTML = `<div style="text-align:center;"><div style="width:12px;height:12px;background:#c0392b;border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px #c0392b;"></div><div style="color:#e74c3c;font-size:10px;margin-top:2px;">🚫</div></div>`; const m = new AMap.Marker({ position: [zone.lng, zone.lat], map: map, content: div }); m.on('mouseover', () => { if (infoWin) infoWin.close(); infoWin = new AMap.InfoWindow({ content: `<div style="padding:10px;"><b>⛔ 禁配州军：${zone.name}</b><br>${zone.reason}<br><span style="font-size:11px;">出处：${zone.ref}</span></div>` }); infoWin.open(map, [zone.lng, zone.lat]); }); markers.push(m); }); }
+    function drawWulingArea() { polygonLayer = new AMap.Polygon({ path: WULING_POLYGON, fillColor: '#f39c12', fillOpacity: 0.25, strokeColor: '#e67e22', strokeWeight: 2, zIndex: 50 }); map.add(polygonLayer); polygonLayer.on('mouseover', () => { if (infoWin) infoWin.close(); infoWin = new AMap.InfoWindow({ content: `<div style="padding:10px;"><b>🗺️ 五岭盗区</b><br>南宋核心流配区<br>逃亡配军与私盐贩、坑户相纠合，“十百为群”<br>终宋之世未能根治的动乱策源地</div>` }); infoWin.open(map, [115.0, 25.5]); }); }
+
+    window.focusPoint = function(lng, lat, color, el) {
+        document.querySelectorAll('.tag').forEach(t => { t.style.backgroundColor = '#f5ead8'; t.style.color = '#5a3528'; t.style.borderColor = '#d5c4b0'; });
+        el.style.backgroundColor = color; el.style.color = '#fff'; el.style.borderColor = color;
+        map.setZoomAndCenter(7, [lng, lat], false, 800);
+    }
+
+    // ========== 宋代渲染 ==========
+    function renderSongPhase(phase) {
+        clearMapLayers();
+        const phaseData = SONG_PHASES[phase];
+        if (phase === 'southern') { drawWulingArea(); drawForbiddenZones(); }
+        let tagsHtml = phaseData.areas.map(a => {
+            let color = a.type === 'core' ? '#e74c3c' : a.type === 'second' ? '#f39c12' : '#2ecc71';
+            return `<span class="tag" onclick="window.focusPoint(${a.lng}, ${a.lat}, '${color}', this)">${a.name}</span>`;
+        }).join('');
+        phaseData.areas.forEach(p => {
+            let color = p.type === 'core' ? '#e74c3c' : p.type === 'second' ? '#f39c12' : '#2ecc71';
+            let sz = p.type === 'core' ? 16 : 12;
+            const div = document.createElement('div');
+            div.className = 'marker';
+            div.innerHTML = `<div style="text-align:center;"><div style="width:${sz}px;height:${sz}px;background:${color};border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px ${color};margin:0 auto;"></div><div style="color:${color};font-size:11px;margin-top:3px;">${p.name}</div></div>`;
+            const m = new AMap.Marker({ position: [p.lng, p.lat], map: map, content: div });
+            m.on('mouseover', () => { showTip(p, m); });
+            markers.push(m);
+        });
+        map.setFitView(markers, false, [60,60,60,60]);
+
+        let detailTitle = '';
+        if (phase === 'early') detailTitle = '制度细节：赴阙制度';
+        else if (phase === 'middle') detailTitle = '制度转折：移配广南常制';
+        else detailTitle = '特殊格局：五岭盗区与禁配区域';
+
+        document.getElementById('infoPanel').innerHTML = `
+            <h2>宋代 · ${phaseData.name}</h2>
+            <span style="color:#8a6550;font-size:.85rem;">${phaseData.sub}</span>
+            <div class="phase-selector">
+                <button class="phase-btn ${phase === 'early' ? 'active' : ''}" onclick="window.setSongPhase('early')">📜 北宋前期<br><small>960-1067</small></button>
+                <button class="phase-btn ${phase === 'middle' ? 'active' : ''}" onclick="window.setSongPhase('middle')">⚡ 北宋中后期<br><small>1068-1126</small></button>
+                <button class="phase-btn ${phase === 'southern' ? 'active' : ''}" onclick="window.setSongPhase('southern')">🌊 南宋<br><small>1127-1279</small></button>
+            </div>
+            <div class="legend">
+                <span><i style="background:#e74c3c"></i> 核心流放地</span>
+                <span><i style="background:#f39c12"></i> 次要/远恶州</span>
+                <span><i style="background:#2ecc71"></i> 戍边实边区</span>
+            </div>
+            <div class="tags">${tagsHtml}</div>
+            <div class="insight">
+                <p><b>📜 核心特征</b><br>${phaseData.coreFeature}</p>
+                <p style="font-style:italic; color:#5a483c; margin-top:6px;">${phaseData.coreQuote}</p>
+            </div>
+            <h3>📊 流配数据概览</h3>
+            <div class="insight"><p>${phaseData.stats}</p></div>
+            <h3>📖 ${detailTitle}</h3>
+            <div class="insight"><p>${phaseData.detailInstitution}</p></div>
+            <h3>🏛️ 典型案例</h3>
+            <ul>${phaseData.cases.map(c => `<li>${c}</li>`).join('')}</ul>
+            <h3>📚 关键史料</h3>
+            <ul>
+                <li>《宋史·刑法志》：“配隶重者沙门岛”</li>
+                ${phase === 'middle' ? '<li>熙宁二年诏：“罪人应配沙门岛者，止配岭南、福建州军”</li>' : ''}
+                ${phase === 'southern' ? '<li>程涛《宋代流配地域的演变及其影响》</li><li>《庆元条法事类》所载远恶州名单</li>' : ''}
+            </ul>
+            <p class="src">史料来源：《宋史》《宋会要》《庆元条法事类》及程涛论文</p>
+        `;
+    }
+    window.setSongPhase = function(phase) { currentSongPhase = phase; renderSongPhase(phase); document.querySelectorAll('.tabs button').forEach(btn => btn.classList.toggle('active', btn.innerText === '宋')); };
+
+    // ========== 通用朝代渲染（唐、明、清） ==========
+    function renderGeneralEra(data, dynasty) {
+        clearMapLayers();
+        let tagsHtml = data.areas.map(a => {
+            let color = (dynasty === 'yuan') ? (a.ethnic === "南人、汉人" ? "#2c3e6b" : (a.ethnic === "北人、蒙古、色目" ? "#e67e22" : "#27ae60")) : (a.type === 'core' ? '#e74c3c' : a.type === 'second' ? '#f39c12' : '#2ecc71');
+            return `<span class="tag" onclick="window.focusPoint(${a.lng}, ${a.lat}, '${color}', this)">${a.name}</span>`;
+        }).join('');
+        data.areas.forEach(p => {
+            let color = (dynasty === 'yuan') ? (p.ethnic === "南人、汉人" ? "#2c3e6b" : (p.ethnic === "北人、蒙古、色目" ? "#e67e22" : "#27ae60")) : (p.type === 'core' ? '#e74c3c' : p.type === 'second' ? '#f39c12' : '#2ecc71');
+            let sz = p.type === 'core' ? 16 : 12;
+            const div = document.createElement('div');
+            div.className = 'marker';
+            div.innerHTML = `<div style="text-align:center;"><div style="width:${sz}px;height:${sz}px;background:${color};border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px ${color};margin:0 auto;"></div><div style="color:${color};font-size:11px;margin-top:3px;">${p.name}</div></div>`;
+            const m = new AMap.Marker({ position: [p.lng, p.lat], map: map, content: div });
+            m.on('mouseover', () => { showTip(p, m); });
+            markers.push(m);
+        });
+        map.setFitView(markers, false, [60,60,60,60]);
+
+        const legendHtml = (dynasty === 'yuan')
+            ? '<span><i style="background:#2c3e6b"></i> 南人/汉人</span><span><i style="background:#e67e22"></i> 北人/蒙古/色目</span><span><i style="background:#27ae60"></i> 吐蕃特例</span>'
+            : '<span><i style="background:#e74c3c"></i> 核心流放地</span><span><i style="background:#f39c12"></i> 次要/远恶州</span><span><i style="background:#2ecc71"></i> 戍边实边区</span>';
+
+        // 构建 HTML：核心特征 → 流配数据概览 → 制度细节（仅非元代） → 额外内容（元代：刑等、民族、私盐贩）→ 图表/时间轴 → 典型案例 → 史料来源
+        let html = `
+            <h2>${data.name}</h2>
+            <span style="color:#8a6550;font-size:.85rem;">${data.sub}</span>
+            <div class="legend">${legendHtml}</div>
+            <div class="tags">${tagsHtml}</div>
+            <div class="insight">
+                <p><b>📜 核心特征</b><br>${data.coreFeature}</p>
+                <p style="font-style:italic; color:#5a483c; margin-top:6px;">${data.coreQuote}</p>
+            </div>
+            <h3>📊 流配数据概览</h3>
+            <div class="insight"><p>${data.stats}</p></div>
+        `;
+        // 非元代添加制度细节
+        if (dynasty !== 'yuan' && data.detailInstitution) {
+            html += `<h3>📖 制度细节</h3><div class="insight"><p>${data.detailInstitution}</p></div>`;
+        }
+        
+        // 元代特殊内容：刑等、民族差异、私盐贩表格（不包含典型案例）
+        if (dynasty === 'yuan') {
+            html += `
+                <h3>📊 流刑三等</h3>
+                <table class="data-table">
+                    <tr><th>等级</th><th>里程</th><th>内容</th><th>说明</th></tr>
+                    ${YUAN_DATA.gradeLevels.map(g => `<tr><td>${g.grade}</td><td>${g.distance}</td><td>${g.content}</td><td>${g.desc}</td></tr>`).join('')}
+                </table>
+                <h3>🧭 流放地的民族差异</h3>
+                <table class="data-table">
+                    <tr><th>民族/户籍</th><th>流放方向</th><th>具体地点</th></tr>
+                    ${YUAN_DATA.ethnicFlow.map(e => `<tr><td>${e.ethnic}</td><td>${e.direction}</td><td>${e.places}</td></tr>`).join('')}
+                </table>
+                <h3>🧂 私盐犯差异化流放</h3>
+                <table class="data-table">
+                    <tr><th>私盐犯来源</th><th>流放地</th></tr>
+                    ${YUAN_DATA.saltLaw.map(s => `<tr><td>${s.source}</td><td>${s.destination}</td></tr>`).join('')}
+                </table>
+            `;
+        }
+        
+        // 元代额外图表和时间轴（放在私盐贩表格之后，典型案例之前）
+        if (dynasty === 'yuan') {
+            html += `
+                <div class="chart-grid"><div class="chart-card" id="pieChartCard"><div class="chart-title">流放方向占比</div><canvas id="pieChartYuan"></canvas></div></div>
+                <div class="timeline">
+                    <div class="timeline-node" data-year="大德">大德<br>流远出军规范</div>
+                    <div class="timeline-node" data-year="延祐">延祐<br>分轻重屯种</div>
+                    <div class="timeline-node" data-year="天历">天历<br>更定迁徙法</div>
+                </div>
+            `;
+        }
+        
+        // 典型案例（对于元代，放在图表/时间轴之后；对于其他朝代，放在制度细节之后）
+        html += `<h3>🏛️ 典型案例</h3><ul>${data.cases.map(c => `<li>${c}</li>`).join('')}</ul>`;
+        
+        // 史料来源放在最后
+        let srcText = '';
+        if (dynasty === 'yuan') srcText = '《元史》《元典章》及胡小鹏《试析元代的流刑》';
+        else if (dynasty === 'tang') srcText = '《旧唐书》《新唐书》';
+        else if (dynasty === 'ming') srcText = '《大明律》《明实录》';
+        else srcText = '《清史稿》《大清律例》';
+        html += `<p class="src">史料来源：${srcText}</p>`;
+        
+        document.getElementById('infoPanel').innerHTML = html;
+        
+        if (dynasty === 'yuan') {
+            const ctx = document.getElementById('pieChartYuan')?.getContext('2d');
+            if (ctx) { if (pieChart) pieChart.destroy(); pieChart = new Chart(ctx, { type: 'pie', data: { labels: ['辽阳迤北', '湖广/广海', '云南/甘肃'], datasets: [{ data: [68, 22, 10], backgroundColor: ['#2c3e6b', '#e67e22', '#27ae60'] }] }, options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 9 } } } } } }); }
+            document.querySelectorAll('.timeline-node').forEach(node => {
+                node.onclick = () => {
+                    let content = node.innerText.includes('大德') ? '大德年间(1297)：确立流远出军规范' : (node.innerText.includes('延祐') ? '延祐六年(1316)：分轻重流囚' : '天历二年(1329)：更定迁徙法');
+                    if (infoWin) infoWin.close();
+                    infoWin = new AMap.InfoWindow({ content: `<div style="padding:10px;">📅 ${content}</div>` });
+                    infoWin.open(map, map.getCenter());
+                };
+            });
+            const pieCard = document.getElementById('pieChartCard');
+            if (pieCard) pieCard.onclick = () => {
+                if (infoWin) infoWin.close();
+                infoWin = new AMap.InfoWindow({ content: `<div style="padding:12px;"><b>流放方向占比</b><br>辽阳迤北（南人北流）：68%<br>湖广/广海（北人南流）：22%<br>云南/甘肃：10%</div>` });
+                infoWin.open(map, map.getCenter());
+            };
+        }
+    }
+
+    function switchEra(era) {
+        clearMapLayers();
+        if (trendLine) { map.remove(trendLine); trendLine = null; }
+        document.querySelectorAll('.tabs button').forEach(btn => btn.classList.toggle('active', btn.innerText === (era === 'tang' ? '唐' : era === 'song' ? '宋' : era === 'yuan' ? '元' : era === 'ming' ? '明' : '清')));
+        if (era === 'song') { currentSongPhase = 'early'; renderSongPhase('early'); }
+        else if (era === 'tang') renderGeneralEra(TANG_DATA, 'tang');
+        else if (era === 'yuan') renderGeneralEra(YUAN_DATA, 'yuan');
+        else if (era === 'ming') renderGeneralEra(MING_DATA, 'ming');
+        else if (era === 'qing') renderGeneralEra(QING_DATA, 'qing');
+    }
+
+    const TREND_POINTS = [{ dynasty: "唐代", name: "岭南", lng: 113.26, lat: 23.12, desc: "典型流放地，利用瘴疠之气进行自然惩戒。", ref: "《旧唐书》" },{ dynasty: "宋代", name: "沙门岛", lng: 120.74, lat: 37.81, desc: "海岛物理隔离，超员严重，九死一生。", ref: "《宋史》" },{ dynasty: "元代", name: "辽阳行省", lng: 123.60, lat: 41.80, desc: "南人北流原则，极北苦寒屯田。", ref: "《元史》" },{ dynasty: "明代", name: "辽东/九边", lng: 122.90, lat: 41.50, desc: "极边充军，九边实边防御，防备蒙古。", ref: "《大明律》" },{ dynasty: "清代", name: "伊犁/新疆", lng: 81.32, lat: 43.92, desc: "发遣为奴，伴随清代疆域大拓展的边疆重构。", ref: "《大清律例》" }];
+    const TREND_PATH = TREND_POINTS.map(p => [p.lng, p.lat]);
+    window.showTrend = function() {
+        clearMapLayers();
+        document.querySelectorAll('.tabs button').forEach(btn => btn.classList.toggle('active', btn.innerText.includes('千年趋势')));
+        if (trendLine) map.remove(trendLine);
+        trendLine = new AMap.Polyline({ path: TREND_PATH, strokeColor: '#ffdd57', strokeWeight: 6, strokeOpacity: .9, showDir: true, zIndex: 50 });
+        map.add(trendLine);
+        TREND_POINTS.forEach(p => {
+            const div = document.createElement('div');
+            div.className = 'marker';
+            div.innerHTML = `<div style="text-align:center;"><div style="width:18px;height:18px;background:#ffdd57;border-radius:50%;border:2px solid #333;box-shadow:0 0 10px #ffdd57;margin:0 auto;"></div><div style="color:#ffdd57;font-size:12px;margin-top:3px;font-weight:bold;text-shadow: 1px 1px 2px #000;">${p.dynasty}</div></div>`;
+            const m = new AMap.Marker({ position: [p.lng, p.lat], map: map, content: div, zIndex: 100 });
+            m.on('mouseover', () => {
+                if (infoWin) infoWin.close();
+                infoWin = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -30), content: `<div style="padding:14px;max-width:280px;background:#fff;border-radius:6px;color:#333;"><b style="color:#6b2e2a;font-size:14px;">${p.dynasty}核心流放地：${p.name}</b><br><br><b>特征：</b>${p.desc}<br><span style="color:#8a6e4e;font-size:12px;display:block;margin-top:8px;border-top:1px dashed #ccc;padding-top:4px;">出典：${p.ref}</span></div>` });
+                infoWin.open(map, m.getPosition());
+            });
+            markers.push(m);
+        });
+        map.setFitView(markers, false, [60,60,60,60]);
+        document.getElementById('infoPanel').innerHTML = `
+            <h2>唐至清流放重心演变趋势</h2>
+            <div class="insight"><p><b>空间路径：</b>岭南湿热(唐) → 海岛沙门岛(宋) → 东北辽阳(元) → 北方边卫(明) → 西北伊犁(清)</p><p><b>驱动逻辑：</b>自然瘴疠 → 海岛隔离 → 南北对流 → 实边防御 → 发遣屯田</p></div>
+            <h3>💡 研究结论</h3>
+            <div class="insight" style="line-height:1.7;">
+                <p>唐代至清代的流放地空间变迁，经历了从<strong>“天然瘴疠惩戒”</strong>（唐、宋前期）到<strong>“海岛物理隔离”</strong>（宋中后期）再到<strong>“族群对流与实边开发”</strong>（元、明、清）的深刻转变。</p>
+                <p>元代首次打破“南人流南”传统，实施南北对流，将东北寒地纳入流放版图；明代则制度化“极边充军”，将九边防御与流放结合；清代乾隆以后，随着新疆纳入版图，流放重心彻底西移至伊犁、乌鲁木齐，完成了从华南瘴疠到西北荒漠的终极跃迁。</p>
+                <p>流放地的变迁，既是中央王朝对政治异己者的惩罚手段的演变，也是中国古代边疆开发与疆域拓展的历史缩影。</p>
+            </div>
+            <h3>📚 核心参考文献</h3>
+            <ul style="margin-bottom:12px;">
+                <li>《旧唐书》《新唐书》 (中华书局)</li>
+                <li>《宋史》《元史》《明实录》《清史稿》 (中华书局)</li>
+                <li>《元典章》《大明律》《大清律例》 (法律古籍)</li>
+                <li>王雪玲：《两&lt;唐书&gt;所见流人的地域分布及其特征》</li>
+                <li>陈玺：《唐代长流刑之演进与适用》</li>
+                <li>程涛：《宋代流配地域的演变及其影响》</li>
+                <li>胡小鹏：《试析元代的流刑》</li>
+                <li>吴艳红：《明代充军研究》</li>
+                <li>王云红：《清代流放制度研究》</li>
+                <li>谭其骧：《中国历史地图集》</li>
+            </ul>
+            <p class="src">基于正史、政书、律典及近二十年学界研究成果综合重构</p>
+        `;
+    };
+</script>
+</body>
+</html>
